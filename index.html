@@ -1,0 +1,436 @@
+import { useState } from “react”;
+
+const PRODUCTS = [
+{ id: 1, name: “Буузны хирчсэн гурил”, unit: “кг”, price: 2500, emoji: “🥟”, min: 0.5, step: 0.5 },
+{ id: 2, name: “Баншны хирчсэн гурил”, unit: “кг”, price: 2500, emoji: “🫔”, min: 0.5, step: 0.5 },
+{ id: 3, name: “Бууз (бэлэн)”, unit: “кг”, price: 9000, emoji: “🫕”, min: 1, step: 1 },
+];
+
+const STORES = [
+{ id: “nomin”, name: “Номин их дэлгүүр” },
+{ id: “narantuul”, name: “Нарантуул” },
+{ id: “orgil”, name: “Оргил супермаркет” },
+{ id: “other”, name: “Бусад” },
+];
+
+// Seed store orders
+const SEED_ORDERS = [
+{
+id: “ORD-001”, time: “09:15”, name: “Болд”, phone: “9911-2233”,
+address: “БГД, 3-р хороо, 12-р байр, 45 тоот”, delivery: true,
+items: [{ id: 1, name: “Буузны хирчсэн гурил”, qty: 3, unit: “кг”, price: 2500 }],
+total: 7500, status: “pending”, note: “”
+},
+{
+id: “ORD-002”, time: “09:42”, name: “Номин их дэлгүүр”, phone: “7700-1122”,
+address: “”, delivery: false,
+items: [
+{ id: 1, name: “Буузны хирчсэн гурил”, qty: 20, unit: “кг”, price: 2500 },
+{ id: 2, name: “Баншны хирчсэн гурил”, qty: 10, unit: “кг”, price: 2500 },
+],
+total: 75000, status: “confirmed”, note: “Маргааш өглөө хүргэнэ үү”
+},
+];
+
+function formatNum(n) {
+return n.toLocaleString(“mn-MN”);
+}
+
+export default function App() {
+const [view, setView] = useState(“home”); // home | customer | store | success
+const [orders, setOrders] = useState(SEED_ORDERS);
+const [storePass, setStorePass] = useState(””);
+const [storeAuthed, setStoreAuthed] = useState(false);
+const [passErr, setPassErr] = useState(false);
+
+// Customer form state
+const [cart, setCart] = useState({
+1: 0, 2: 0, 3: 0
+});
+const [delivery, setDelivery] = useState(true);
+const [name, setName] = useState(””);
+const [phone, setPhone] = useState(””);
+const [address, setAddress] = useState(””);
+const [note, setNote] = useState(””);
+const [customerType, setCustomerType] = useState(“individual”); // individual | store
+const [selectedStore, setSelectedStore] = useState(””);
+const [formErr, setFormErr] = useState(””);
+
+const updateCart = (id, delta) => {
+const prod = PRODUCTS.find(p => p.id === id);
+setCart(prev => {
+const val = Math.max(0, +(prev[id] + delta).toFixed(1));
+return { …prev, [id]: val };
+});
+};
+
+const cartItems = PRODUCTS.filter(p => cart[p.id] > 0).map(p => ({
+…p, qty: cart[p.id], subtotal: cart[p.id] * p.price
+}));
+const total = cartItems.reduce((s, i) => s + i.subtotal, 0);
+const hasCart = cartItems.length > 0;
+
+const submitOrder = () => {
+if (!hasCart) { setFormErr(“Бүтээгдэхүүн сонгоно уу”); return; }
+if (!name.trim()) { setFormErr(“Нэрээ оруулна уу”); return; }
+if (!phone.trim()) { setFormErr(“Утасны дугаараа оруулна уу”); return; }
+if (delivery && !address.trim()) { setFormErr(“Хаягаа оруулна уу”); return; }
+if (customerType === “store” && !selectedStore) { setFormErr(“Дэлгүүрээ сонгоно уу”); return; }
+setFormErr(””);
+const newOrder = {
+id: `ORD-${String(orders.length + 1).padStart(3, "0")}`,
+time: new Date().toLocaleTimeString(“mn-MN”, { hour: “2-digit”, minute: “2-digit” }),
+name: customerType === “store” ? (STORES.find(s => s.id === selectedStore)?.name || name) : name,
+phone, address: delivery ? address : “Өөрөө ирж авна”,
+delivery,
+items: cartItems.map(i => ({ id: i.id, name: i.name, qty: i.qty, unit: i.unit, price: i.price })),
+total, status: “pending”, note
+};
+setOrders(prev => [newOrder, …prev]);
+setView(“success”);
+setCart({ 1: 0, 2: 0, 3: 0 });
+setName(””); setPhone(””); setAddress(””); setNote(””);
+};
+
+const updateStatus = (id, status) => {
+setOrders(prev => prev.map(o => o.id === id ? { …o, status } : o));
+};
+
+const statusLabel = (s) => s === “pending” ? “Хүлээгдэж байна” : s === “confirmed” ? “Баталгаажсан” : “Хүргэгдсэн”;
+const statusColor = (s) => s === “pending” ? “#f59e0b” : s === “confirmed” ? “#10b981” : “#6366f1”;
+
+// HOME
+if (view === “home”) return (
+<div style={{ minHeight: “100vh”, background: “linear-gradient(135deg, #fff7ed 0%, #fef3c7 50%, #fff 100%)”, display: “flex”, flexDirection: “column”, alignItems: “center”, justifyContent: “center”, padding: 24, fontFamily: “‘Segoe UI’, Tahoma, sans-serif” }}>
+<div style={{ textAlign: “center”, marginBottom: 48 }}>
+<div style={{ fontSize: 72, marginBottom: 8 }}>🥟</div>
+<h1 style={{ fontSize: 36, fontWeight: 900, color: “#92400e”, margin: 0, letterSpacing: -1 }}>ТҮМ БУМ</h1>
+<p style={{ color: “#b45309”, fontWeight: 600, fontSize: 15, margin: “6px 0 0” }}>Гурилан бүтээгдэхүүний цех</p>
+<div style={{ width: 48, height: 3, background: “#f59e0b”, margin: “14px auto 0”, borderRadius: 4 }} />
+</div>
+<div style={{ display: “flex”, flexDirection: “column”, gap: 14, width: “100%”, maxWidth: 340 }}>
+<button onClick={() => setView(“customer”)} style={{
+padding: “18px 24px”, borderRadius: 16, border: “none”,
+background: “linear-gradient(135deg, #f59e0b, #d97706)”, color: “#fff”,
+fontWeight: 800, fontSize: 18, cursor: “pointer”, boxShadow: “0 8px 24px #f59e0b44”,
+display: “flex”, alignItems: “center”, justifyContent: “center”, gap: 10
+}}>
+🛒 Захиалга өгөх
+</button>
+<button onClick={() => setView(“store”)} style={{
+padding: “18px 24px”, borderRadius: 16, border: “2px solid #f59e0b”,
+background: “#fff”, color: “#92400e”,
+fontWeight: 700, fontSize: 16, cursor: “pointer”,
+display: “flex”, alignItems: “center”, justifyContent: “center”, gap: 10
+}}>
+🏪 Дэлгүүр / Цехийн нэвтрэх
+</button>
+</div>
+<p style={{ color: “#a78bfa”, fontSize: 12, marginTop: 40 }}>📞 Лавлах: 9900-0000</p>
+</div>
+);
+
+// SUCCESS
+if (view === “success”) return (
+<div style={{ minHeight: “100vh”, background: “#f0fdf4”, display: “flex”, flexDirection: “column”, alignItems: “center”, justifyContent: “center”, fontFamily: “‘Segoe UI’, sans-serif”, padding: 24 }}>
+<div style={{ textAlign: “center” }}>
+<div style={{ fontSize: 80, marginBottom: 16, animation: “pop 0.4s ease” }}>✅</div>
+<h2 style={{ fontSize: 28, fontWeight: 900, color: “#065f46”, margin: “0 0 8px” }}>Захиалга амжилттай!</h2>
+<p style={{ color: “#047857”, fontSize: 15, margin: “0 0 32px” }}>Бид тантай удахгүй холбогдох болно</p>
+<div style={{ display: “flex”, gap: 12, justifyContent: “center” }}>
+<button onClick={() => setView(“customer”)} style={{ padding: “12px 24px”, borderRadius: 12, background: “#10b981”, color: “#fff”, fontWeight: 700, border: “none”, cursor: “pointer”, fontSize: 15 }}>
+🔄 Дахин захиалах
+</button>
+<button onClick={() => setView(“home”)} style={{ padding: “12px 24px”, borderRadius: 12, background: “#fff”, color: “#065f46”, fontWeight: 700, border: “2px solid #10b981”, cursor: “pointer”, fontSize: 15 }}>
+🏠 Нүүр хуудас
+</button>
+</div>
+</div>
+<style>{`@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }`}</style>
+</div>
+);
+
+// STORE LOGIN + PANEL
+if (view === “store”) {
+if (!storeAuthed) return (
+<div style={{ minHeight: “100vh”, background: “#1e1b4b”, display: “flex”, flexDirection: “column”, alignItems: “center”, justifyContent: “center”, fontFamily: “‘Segoe UI’, sans-serif”, padding: 24 }}>
+<button onClick={() => setView(“home”)} style={{ position: “absolute”, top: 20, left: 20, background: “none”, border: “none”, color: “#a5b4fc”, cursor: “pointer”, fontSize: 14 }}>← Буцах</button>
+<div style={{ background: “#312e81”, borderRadius: 20, padding: “36px 32px”, width: “100%”, maxWidth: 340, textAlign: “center”, boxShadow: “0 20px 60px #00000044” }}>
+<div style={{ fontSize: 48, marginBottom: 12 }}>🔐</div>
+<h2 style={{ color: “#e0e7ff”, fontSize: 22, margin: “0 0 6px” }}>Цехийн нэвтрэлт</h2>
+<p style={{ color: “#818cf8”, fontSize: 13, margin: “0 0 24px” }}>Түм Бум цех удирдлага</p>
+<input
+type=“password”
+value={storePass}
+onChange={e => { setStorePass(e.target.value); setPassErr(false); }}
+onKeyDown={e => e.key === “Enter” && (storePass === “1234” ? (setStoreAuthed(true), setPassErr(false)) : setPassErr(true))}
+placeholder=“Нууц үг оруулна уу”
+style={{
+width: “100%”, padding: “12px 16px”, borderRadius: 12, boxSizing: “border-box”,
+border: passErr ? “2px solid #f87171” : “2px solid #4338ca”,
+background: “#1e1b4b”, color: “#e0e7ff”, fontSize: 15, marginBottom: 8, outline: “none”
+}}
+/>
+{passErr && <p style={{ color: “#f87171”, fontSize: 12, margin: “0 0 12px” }}>Нууц үг буруу байна (1234)</p>}
+<button onClick={() => storePass === “1234” ? (setStoreAuthed(true), setPassErr(false)) : setPassErr(true)}
+style={{ width: “100%”, padding: “13px”, borderRadius: 12, background: “linear-gradient(135deg, #6366f1, #4338ca)”, color: “#fff”, fontWeight: 800, border: “none”, cursor: “pointer”, fontSize: 16, marginTop: 4 }}>
+Нэвтрэх →
+</button>
+<p style={{ color: “#4338ca”, fontSize: 11, marginTop: 16 }}>Demo нууц үг: 1234</p>
+</div>
+</div>
+);
+
+```
+const pending = orders.filter(o => o.status === "pending");
+const confirmed = orders.filter(o => o.status === "confirmed");
+const done = orders.filter(o => o.status === "done");
+
+return (
+  <div style={{ minHeight: "100vh", background: "#f8fafc", fontFamily: "'Segoe UI', sans-serif" }}>
+    {/* Header */}
+    <div style={{ background: "linear-gradient(135deg, #1e1b4b, #312e81)", padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div>
+        <h1 style={{ color: "#fff", margin: 0, fontSize: 20, fontWeight: 900 }}>🥟 Түм Бум — Захиалгууд</h1>
+        <p style={{ color: "#a5b4fc", margin: 0, fontSize: 12 }}>Нийт {orders.length} захиалга</p>
+      </div>
+      <button onClick={() => { setStoreAuthed(false); setStorePass(""); setView("home"); }}
+        style={{ background: "#4338ca", color: "#c7d2fe", border: "none", borderRadius: 10, padding: "8px 14px", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+        Гарах
+      </button>
+    </div>
+
+    {/* Stats */}
+    <div style={{ display: "flex", gap: 12, padding: "16px 16px 0", overflowX: "auto" }}>
+      {[
+        { label: "Хүлээгдэж буй", count: pending.length, color: "#f59e0b", bg: "#fef3c7" },
+        { label: "Баталгаажсан", count: confirmed.length, color: "#10b981", bg: "#d1fae5" },
+        { label: "Хүргэгдсэн", count: done.length, color: "#6366f1", bg: "#e0e7ff" },
+      ].map(s => (
+        <div key={s.label} style={{ background: s.bg, borderRadius: 14, padding: "12px 16px", minWidth: 100, textAlign: "center", flex: 1 }}>
+          <div style={{ fontSize: 26, fontWeight: 900, color: s.color }}>{s.count}</div>
+          <div style={{ fontSize: 11, color: "#374151", fontWeight: 600 }}>{s.label}</div>
+        </div>
+      ))}
+    </div>
+
+    {/* Orders */}
+    <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+      {orders.map(order => (
+        <div key={order.id} style={{ background: "#fff", borderRadius: 16, boxShadow: "0 2px 12px #0000000f", overflow: "hidden", border: `2px solid ${statusColor(order.status)}22` }}>
+          <div style={{ padding: "14px 16px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <span style={{ fontWeight: 800, color: "#1e293b", fontSize: 15 }}>{order.id}</span>
+              <span style={{ color: "#94a3b8", fontSize: 12, marginLeft: 8 }}>{order.time}</span>
+            </div>
+            <span style={{ background: statusColor(order.status) + "22", color: statusColor(order.status), padding: "4px 10px", borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
+              {statusLabel(order.status)}
+            </span>
+          </div>
+          <div style={{ padding: "12px 16px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <span style={{ fontSize: 18 }}>{order.delivery ? "🚚" : "🏪"}</span>
+              <div>
+                <div style={{ fontWeight: 700, color: "#0f172a", fontSize: 15 }}>{order.name}</div>
+                <div style={{ color: "#64748b", fontSize: 12 }}>📞 {order.phone}</div>
+                {order.delivery && <div style={{ color: "#64748b", fontSize: 12 }}>📍 {order.address}</div>}
+              </div>
+            </div>
+            <div style={{ background: "#f8fafc", borderRadius: 10, padding: "10px 12px", marginBottom: 10 }}>
+              {order.items.map((item, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0", color: "#374151" }}>
+                  <span>{item.name} × {item.qty}{item.unit}</span>
+                  <span style={{ fontWeight: 700 }}>₮{formatNum(item.qty * item.price)}</span>
+                </div>
+              ))}
+              <div style={{ borderTop: "1px solid #e2e8f0", marginTop: 8, paddingTop: 8, display: "flex", justifyContent: "space-between", fontWeight: 800, color: "#0f172a", fontSize: 14 }}>
+                <span>Нийт дүн</span>
+                <span>₮{formatNum(order.total)}</span>
+              </div>
+            </div>
+            {order.note && <div style={{ color: "#64748b", fontSize: 12, marginBottom: 10 }}>💬 {order.note}</div>}
+            <div style={{ display: "flex", gap: 8 }}>
+              {order.status === "pending" && (
+                <button onClick={() => updateStatus(order.id, "confirmed")}
+                  style={{ flex: 1, padding: "10px", borderRadius: 10, background: "#10b981", color: "#fff", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13 }}>
+                  ✅ Баталгаажуулах
+                </button>
+              )}
+              {order.status === "confirmed" && (
+                <button onClick={() => updateStatus(order.id, "done")}
+                  style={{ flex: 1, padding: "10px", borderRadius: 10, background: "#6366f1", color: "#fff", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13 }}>
+                  📦 Хүргэгдсэн
+                </button>
+              )}
+              {order.status === "pending" && (
+                <button onClick={() => updateStatus(order.id, "done")}
+                  style={{ padding: "10px 14px", borderRadius: 10, background: "#fee2e2", color: "#dc2626", fontWeight: 700, border: "none", cursor: "pointer", fontSize: 13 }}>
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+```
+
+}
+
+// CUSTOMER ORDER
+return (
+<div style={{ minHeight: “100vh”, background: “#fffbf5”, fontFamily: “‘Segoe UI’, Tahoma, sans-serif” }}>
+{/* Header */}
+<div style={{ background: “linear-gradient(135deg, #f59e0b, #d97706)”, padding: “20px 20px 24px”, position: “relative” }}>
+<button onClick={() => setView(“home”)} style={{ background: “none”, border: “none”, color: “#fff”, cursor: “pointer”, fontSize: 14, fontWeight: 600, opacity: 0.9 }}>← Буцах</button>
+<div style={{ textAlign: “center”, marginTop: 8 }}>
+<div style={{ fontSize: 40 }}>🥟</div>
+<h1 style={{ color: “#fff”, margin: “4px 0 0”, fontSize: 24, fontWeight: 900 }}>Түм Бум цех</h1>
+<p style={{ color: “#fef3c7”, margin: 0, fontSize: 13 }}>Захиалга өгөх</p>
+</div>
+</div>
+
+```
+  <div style={{ padding: "20px 16px 100px", maxWidth: 480, margin: "0 auto" }}>
+    {/* Customer type */}
+    <div style={{ marginBottom: 20 }}>
+      <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 8 }}>ЗАХИАЛАГЧИЙН ТӨРӨЛ</label>
+      <div style={{ display: "flex", gap: 10 }}>
+        {[{ v: "individual", label: "👤 Хувь хүн" }, { v: "store", label: "🏪 Дэлгүүр" }].map(opt => (
+          <button key={opt.v} onClick={() => setCustomerType(opt.v)}
+            style={{ flex: 1, padding: "12px", borderRadius: 12, fontWeight: 700, fontSize: 14, cursor: "pointer", transition: "all 0.2s", border: customerType === opt.v ? "2px solid #f59e0b" : "2px solid #e5e7eb", background: customerType === opt.v ? "#fef3c7" : "#fff", color: customerType === opt.v ? "#92400e" : "#6b7280" }}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    {/* Products */}
+    <div style={{ marginBottom: 24 }}>
+      <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 12 }}>БҮТЭЭГДЭХҮҮН СОНГОХ</label>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {PRODUCTS.map(prod => (
+          <div key={prod.id} style={{ background: "#fff", borderRadius: 16, padding: "16px", border: cart[prod.id] > 0 ? "2px solid #f59e0b" : "2px solid #f1f5f9", boxShadow: "0 2px 8px #0000000a" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: 32 }}>{prod.emoji}</span>
+                <div>
+                  <div style={{ fontWeight: 700, color: "#1e293b", fontSize: 14 }}>{prod.name}</div>
+                  <div style={{ color: "#f59e0b", fontWeight: 800, fontSize: 15 }}>₮{formatNum(prod.price)}/{prod.unit}</div>
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button onClick={() => updateCart(prod.id, -prod.step)}
+                  style={{ width: 36, height: 36, borderRadius: "50%", background: cart[prod.id] > 0 ? "#fef3c7" : "#f1f5f9", border: "none", fontWeight: 900, fontSize: 18, cursor: "pointer", color: "#92400e" }}>−</button>
+                <span style={{ fontWeight: 800, color: "#0f172a", minWidth: 36, textAlign: "center", fontSize: 16 }}>
+                  {cart[prod.id] > 0 ? `${cart[prod.id]}${prod.unit}` : "0"}
+                </span>
+                <button onClick={() => updateCart(prod.id, prod.step)}
+                  style={{ width: 36, height: 36, borderRadius: "50%", background: "#f59e0b", border: "none", fontWeight: 900, fontSize: 18, cursor: "pointer", color: "#fff" }}>+</button>
+              </div>
+            </div>
+            {cart[prod.id] > 0 && (
+              <div style={{ marginTop: 10, background: "#fef3c7", borderRadius: 8, padding: "6px 12px", display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                <span style={{ color: "#78350f" }}>{cart[prod.id]}{prod.unit} × ₮{formatNum(prod.price)}</span>
+                <span style={{ fontWeight: 800, color: "#92400e" }}>₮{formatNum(cart[prod.id] * prod.price)}</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Store selector */}
+    {customerType === "store" && (
+      <div style={{ marginBottom: 20 }}>
+        <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 8 }}>ДЭЛГҮҮР СОНГОХ</label>
+        <select value={selectedStore} onChange={e => setSelectedStore(e.target.value)}
+          style={{ width: "100%", padding: "13px 14px", borderRadius: 12, border: "2px solid #e5e7eb", background: "#fff", fontSize: 14, color: "#0f172a", outline: "none", boxSizing: "border-box" }}>
+          <option value="">— Дэлгүүр сонгох —</option>
+          {STORES.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </div>
+    )}
+
+    {/* Info */}
+    <div style={{ marginBottom: 20 }}>
+      <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 12 }}>ХОЛБОО БАРИХ</label>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder={customerType === "store" ? "Холбоо барих хүний нэр" : "Таны нэр"} style={inputStyle} />
+        <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="Утасны дугаар" type="tel" style={inputStyle} />
+      </div>
+    </div>
+
+    {/* Delivery */}
+    <div style={{ marginBottom: 20 }}>
+      <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 8 }}>ХҮРГЭЛТИЙН ХЭЛБЭР</label>
+      <div style={{ display: "flex", gap: 10 }}>
+        {[{ v: true, label: "🚚 Хүргэлтээр" }, { v: false, label: "🏃 Өөрөө авах" }].map(opt => (
+          <button key={String(opt.v)} onClick={() => setDelivery(opt.v)}
+            style={{ flex: 1, padding: "12px", borderRadius: 12, fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s", border: delivery === opt.v ? "2px solid #f59e0b" : "2px solid #e5e7eb", background: delivery === opt.v ? "#fef3c7" : "#fff", color: delivery === opt.v ? "#92400e" : "#6b7280" }}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    {delivery && (
+      <div style={{ marginBottom: 20 }}>
+        <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 8 }}>ХҮРГЭЛТИЙН ХАЯГ</label>
+        <textarea value={address} onChange={e => setAddress(e.target.value)}
+          placeholder="Дүүрэг, хороо, байрны нэр, орц, тоот..."
+          rows={3} style={{ ...inputStyle, resize: "none", lineHeight: 1.6 }} />
+      </div>
+    )}
+
+    {/* Note */}
+    <div style={{ marginBottom: 24 }}>
+      <label style={{ fontWeight: 700, color: "#78350f", fontSize: 13, display: "block", marginBottom: 8 }}>НЭМЭЛТ ТЭМДЭГЛЭЛ (заавал биш)</label>
+      <textarea value={note} onChange={e => setNote(e.target.value)}
+        placeholder="Тусгай хүсэлт, тайлбар..."
+        rows={2} style={{ ...inputStyle, resize: "none" }} />
+    </div>
+
+    {/* Total */}
+    {hasCart && (
+      <div style={{ background: "linear-gradient(135deg, #fff7ed, #fef3c7)", borderRadius: 16, padding: "16px", marginBottom: 20, border: "2px solid #f59e0b" }}>
+        <div style={{ fontWeight: 700, color: "#78350f", fontSize: 13, marginBottom: 10 }}>ЗАХИАЛГЫН ДҮНГИЙН ХУУДАС</div>
+        {cartItems.map(i => (
+          <div key={i.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#92400e", padding: "3px 0" }}>
+            <span>{i.name} {i.qty}{i.unit}</span>
+            <span style={{ fontWeight: 700 }}>₮{formatNum(i.subtotal)}</span>
+          </div>
+        ))}
+        <div style={{ borderTop: "2px solid #f59e0b", marginTop: 10, paddingTop: 10, display: "flex", justifyContent: "space-between", fontWeight: 900, color: "#92400e", fontSize: 18 }}>
+          <span>Нийт дүн</span>
+          <span>₮{formatNum(total)}</span>
+        </div>
+      </div>
+    )}
+
+    {formErr && <div style={{ background: "#fee2e2", color: "#dc2626", borderRadius: 10, padding: "10px 14px", fontSize: 13, fontWeight: 600, marginBottom: 14 }}>⚠️ {formErr}</div>}
+
+    <button onClick={submitOrder} style={{
+      width: "100%", padding: "18px", borderRadius: 16,
+      background: hasCart ? "linear-gradient(135deg, #f59e0b, #d97706)" : "#e5e7eb",
+      color: hasCart ? "#fff" : "#9ca3af", fontWeight: 900, fontSize: 18, border: "none",
+      cursor: hasCart ? "pointer" : "not-allowed", boxShadow: hasCart ? "0 8px 24px #f59e0b44" : "none",
+      transition: "all 0.2s"
+    }}>
+      🥟 Захиалга илгээх {hasCart ? `— ₮${formatNum(total)}` : ""}
+    </button>
+  </div>
+</div>
+```
+
+);
+}
+
+const inputStyle = {
+width: “100%”, padding: “13px 14px”, borderRadius: 12,
+border: “2px solid #e5e7eb”, background: “#fff”, fontSize: 14,
+color: “#0f172a”, outline: “none”, boxSizing: “border-box”,
+fontFamily: “‘Segoe UI’, sans-serif”
+};
